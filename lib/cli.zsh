@@ -24,15 +24,29 @@ function _omz {
   local -a cmds subcmds
   cmds=(
     'changelog:Print the changelog'
+    'diagnose:Run configuration diagnostics'
     'help:Usage information'
     'plugin:Manage plugins'
     'pr:Manage Oh My Zsh Pull Requests'
     'reload:Reload the current zsh session'
+    'shellsaver:Launch a whimsical terminal screensaver'
     'shop:Open the Oh My Zsh shop'
     'theme:Manage themes'
     'update:Update Oh My Zsh'
     'version:Show the version'
   )
+
+  if [[ "$words[2]" == (screensaver|shellsaver) ]] && (( CURRENT > 2 )); then
+    _arguments \
+      '1:command:' \
+      '2::scene:(aquarium logo hermit party)' \
+      '--list[List available scenes]' \
+      '--mono[Use the default foreground color]' \
+      '--seconds[Exit after a number of seconds]:seconds:' \
+      '--snapshot[Print a plain-text still]::frame:' \
+      '--help[Show Shellsaver help]'
+    return
+  fi
 
   if (( CURRENT == 2 )); then
     _describe 'command' cmds
@@ -163,23 +177,107 @@ function _omz::log {
 
 ## User-facing commands
 
+function _omz::diagnose {
+  # Check the runtime locale: non-UTF-8 charsets are known to cause glitches
+  # such as duplicated characters at the prompt after completions.
+  # https://github.com/ohmyzsh/ohmyzsh/wiki/FAQ#i-see-duplicate-typed-characters-after-i-complete-a-command
+  #
+  # `lib/functions.zsh` loads the zsh/langinfo module at startup, so the
+  # CODESET parameter is already available without any subprocess; only fall
+  # back to `locale charmap` when that module is unavailable (zsh built without it).
+  local codeset="${langinfo[CODESET]:-}"
+  if [[ -z "$codeset" ]] && (( $+commands[locale] )); then
+    codeset="$(locale charmap 2>/dev/null)"
+  fi
+
+  local ret=0
+
+  if [[ "${codeset:l}" = (utf-8|utf8) ]]; then
+    _omz::log info "locale charmap is UTF-8"
+  else
+    _omz::log warn "your locale is not UTF-8 (charmap: ${codeset:-unknown})"
+    _omz::log info "non-UTF-8 locales may cause glitches in completions and international characters"
+    _omz::log info "consider setting a UTF-8 locale, e.g.: export LANG=C.UTF-8"
+    ret=1
+  fi
+
+  _omz::diagnose::plugins || ret=1
+  return $ret
+}
+
+function _omz::diagnose::plugins {
+  # Validate the plugins array: flag entries with no matching plugin folder,
+  # and suggest the closest plugin name (up to 2 typos) for each one.
+  setopt localoptions extendedglob
+
+  local plugin base distance candidate suggestion found=0
+  local -a missing
+  for plugin ($plugins); do
+    if is_plugin "$ZSH_CUSTOM" "$plugin" || is_plugin "$ZSH" "$plugin"; then
+      (( ++found ))
+      continue
+    fi
+    missing+=("$plugin")
+  done
+
+  for plugin ($missing); do
+    suggestion=
+    # Check both roots at each distance, with custom plugins first for ties.
+    for distance in 1 2; do
+      for base in "$ZSH_CUSTOM" "$ZSH"; do
+        for candidate in \
+          "$base"/plugins/(#a$distance)${(b)plugin}(#qN-/); do
+          if is_plugin "$base" "${candidate:t}"; then
+            suggestion=${candidate:t}
+            break 3
+          fi
+        done
+      done
+    done
+    if [[ -n "$suggestion" ]]; then
+      _omz::log warn "plugin '$plugin' not found (did you mean '$suggestion'?)" \
+        omz::diagnose
+    else
+      _omz::log warn "plugin '$plugin' not found" omz::diagnose
+    fi
+  done
+
+  if (( $#missing )); then
+    _omz::log info "$found of ${#plugins} plugins found" omz::diagnose
+    return 1
+  fi
+  (( $#plugins )) && _omz::log info "all ${#plugins} plugins found" omz::diagnose
+  return 0
+}
+
 function _omz::help {
   cat >&2 <<EOF
 Usage: omz <command> [options]
 
 Available commands:
 
+  diagnose            Run configuration diagnostics
   help                Print this help message
   changelog           Print the changelog
   plugin <command>    Manage plugins
   pr     <command>    Manage Oh My Zsh Pull Requests
   reload              Reload the current zsh session
+  shellsaver [scene]  Launch a Shellsaver (aquarium by default)
   shop                Open the Oh My Zsh shop
   theme  <command>    Manage themes
   update              Update Oh My Zsh
   version             Show the version
 
 EOF
+}
+
+function _omz::shellsaver {
+  command zsh -f "$ZSH/tools/shellsaver.zsh" "$@"
+}
+
+# Hidden alias; only shellsaver is advertised in help and command completion.
+function _omz::screensaver {
+  _omz::shellsaver "$@"
 }
 
 function _omz::changelog {
@@ -247,17 +345,23 @@ function _omz::plugin::disable {
   fi
 
   # Remove plugins substitution awk script
+  # A match consumes the whitespace around the plugin, so adjacent plugins
+  # can't match in the same pass: repeat until the line stops changing.
   local awk_subst_plugins="\
-  gsub(/[ \t]+(${(j:|:)dis_plugins})[ \t]+/, \" \") # with spaces before or after
-  gsub(/[ \t]+(${(j:|:)dis_plugins})$/, \"\")       # with spaces before and EOL
-  gsub(/^(${(j:|:)dis_plugins})[ \t]+/, \"\")       # with BOL and spaces after
+  do {
+    prev = \$0
 
-  gsub(/\((${(j:|:)dis_plugins})[ \t]+/, \"(\")     # with parenthesis before and spaces after
-  gsub(/[ \t]+(${(j:|:)dis_plugins})\)/, \")\")     # with spaces before or parenthesis after
-  gsub(/\((${(j:|:)dis_plugins})\)/, \"()\")        # with only parentheses
+    gsub(/[ \t]+(${(j:|:)dis_plugins})[ \t]+/, \" \") # with spaces before or after
+    gsub(/[ \t]+(${(j:|:)dis_plugins})$/, \"\")       # with spaces before and EOL
+    gsub(/^(${(j:|:)dis_plugins})[ \t]+/, \"\")       # with BOL and spaces after
 
-  gsub(/^(${(j:|:)dis_plugins})\)/, \")\")          # with BOL and closing parenthesis
-  gsub(/\((${(j:|:)dis_plugins})$/, \"(\")          # with opening parenthesis and EOL
+    gsub(/\((${(j:|:)dis_plugins})[ \t]+/, \"(\")     # with parenthesis before and spaces after
+    gsub(/[ \t]+(${(j:|:)dis_plugins})\)/, \")\")     # with spaces before or parenthesis after
+    gsub(/\((${(j:|:)dis_plugins})\)/, \"()\")        # with only parentheses
+
+    gsub(/^(${(j:|:)dis_plugins})\)/, \")\")          # with BOL and closing parenthesis
+    gsub(/\((${(j:|:)dis_plugins})$/, \"(\")          # with opening parenthesis and EOL
+  } while (\$0 != prev)
 "
 
   # Disable plugins awk script
@@ -344,8 +448,8 @@ function _omz::plugin::enable {
 
   # Enable plugins awk script
   local awk_script="
-# if plugins=() is in oneline form, substitute ) with new plugins and go to the next line
-/^[ \t]*plugins=\([^#]+\).*\$/ {
+# if plugins=() is in oneline form (empty or not), substitute ) with new plugins and go to the next line
+/^[ \t]*plugins=\([^#]*\).*\$/ {
   sub(/\)/, \" $add_plugins&\")
   print \$0
   next
@@ -519,7 +623,7 @@ function _omz::plugin::load {
     # Check if it has completion to reload compinit
     local -a comp_files
     comp_files=($base/_*(N))
-    has_completion=$(( $#comp_files > 0 ))
+    (( has_completion )) || has_completion=$(( $#comp_files > 0 ))
 
     # Load the plugin
     if [[ -f "$base/$plugin.plugin.zsh" ]]; then
@@ -725,10 +829,10 @@ function _omz::pr::test {
 
 function _omz::shop {
   local shop_url="https://commitgoods.com/collections/oh-my-zsh"
-  
+
   _omz::log info "Opening Oh My Zsh shop in your browser..."
   _omz::log info "$shop_url"
-  
+
   open_command "$shop_url"
 }
 
@@ -738,6 +842,9 @@ function _omz::reload {
 
   # Old zsh versions don't have ZSH_ARGZERO
   local zsh="${ZSH_ARGZERO:-${functrace[-1]%:*}}"
+  # ZSH_ARGZERO is how zsh was invoked, not the path to it, so re-resolve
+  # anything that is not absolute via $PATH at exec time (see #13919)
+  [[ "${zsh#-}" != /* ]] && (( $+commands[zsh] )) && zsh="zsh"
   # Check whether to run a login shell
   [[ "$zsh" = -* || -o login ]] && exec -l "${zsh#-}" || exec "$zsh"
 }
@@ -903,8 +1010,11 @@ function _omz::update {
   }
 
   # Run update script
+  local verbose_mode cooldown_days
   zstyle -s ':omz:update' verbose verbose_mode || verbose_mode=default
-  ZSH="$ZSH" command zsh -f "$ZSH/tools/upgrade.sh" -i -v $verbose_mode || return $?
+  zstyle -s ':omz:update' cooldown cooldown_days || cooldown_days=0
+  [[ $cooldown_days == <-> ]] || cooldown_days=0
+  ZSH="$ZSH" command zsh -f "$ZSH/tools/upgrade.sh" -i -v $verbose_mode -c $cooldown_days || return $?
 
   # Update last updated file
   zmodload zsh/datetime
@@ -916,6 +1026,9 @@ function _omz::update {
   if [[ "$(builtin cd -q "$ZSH"; git rev-parse HEAD)" != "$last_commit" ]]; then
     # Old zsh versions don't have ZSH_ARGZERO
     local zsh="${ZSH_ARGZERO:-${functrace[-1]%:*}}"
+    # ZSH_ARGZERO is how zsh was invoked, not the path to it, so re-resolve
+    # anything that is not absolute via $PATH at exec time (see #13919)
+    [[ "${zsh#-}" != /* ]] && (( $+commands[zsh] )) && zsh="zsh"
     # Check whether to run a login shell
     [[ "$zsh" = -* || -o login ]] && exec -l "${zsh#-}" || exec "$zsh"
   fi

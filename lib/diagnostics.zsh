@@ -237,9 +237,10 @@ function _omz_diag_dump_one_big_text() {
   fi
   builtin echo
   builtin echo "Zsh compdump files:"
-  local dumpfile dumpfiles
-  command ls -lad $zdotdir/.zcompdump*
-  dumpfiles=( $zdotdir/.zcompdump*(N) )
+  local dumpfile
+  local -U dumpfiles
+  dumpfiles=( $zdotdir/.zcompdump*(N) ${ZSH_COMPDUMP:h}/.zcompdump*(N) )
+  (( $#dumpfiles )) && command ls -lad $dumpfiles
   if [[ $verbose -ge 2 ]]; then
     for dumpfile in $dumpfiles; do
       _omz_diag_dump_echo_file_w_header $dumpfile
@@ -271,7 +272,7 @@ function _omz_diag_dump_check_core_commands() {
     unfunction unhash unlimit unset unsetopt vared wait whence where which zcompile
     zle zmodload zparseopts zregexparse zstyle )
   if is-at-least 5.1; then
-    reserved_word+=( declare export integer float local readonly typeset )
+    reserved_words+=( declare export integer float local readonly typeset )
   else
     builtins+=( declare export integer float local readonly typeset )
   fi
@@ -350,4 +351,3 @@ function _omz_diag_dump_os_specific_version() {
     builtin echo
   done
 }
-

@@ -119,12 +119,13 @@ function parse-commit {
   }
 
   # Return truncated hash of the reverted commit
+  # (12 characters, to match the commit hashes from `git log --abbrev=12`)
   function commit:is-revert {
     local subject="$1" body="$2"
 
     if [[ "$subject" = Revert* && \
       "$body" =~ "This reverts commit ([^.]+)\." ]]; then
-      echo "${match[1]:0:7}"
+      echo "${match[1]:0:12}"
     else
       return 1
     fi
@@ -221,12 +222,12 @@ supports_hyperlinks() {
 
   # If $TERM_PROGRAM is set, these terminals support hyperlinks
   case "$TERM_PROGRAM" in
-  Hyper|iTerm.app|terminology|WezTerm|vscode) return 0 ;;
+  ghostty|Hyper|iTerm.app|terminology|vscode|WezTerm) return 0 ;;
   esac
 
   # These termcap entries support hyperlinks
   case "$TERM" in
-  xterm-kitty|alacritty|alacritty-direct) return 0 ;;
+  alacritty|alacritty-direct|xterm-ghostty|xterm-kitty) return 0 ;;
   esac
 
   # xfce4-terminal supports hyperlinks

@@ -23,6 +23,7 @@ plugins=(... kubectl)
 | kcsc     | `kubectl config set-context`                            | Set a context entry in kubeconfig                                                                |
 | kcdc     | `kubectl config delete-context`                         | Delete the specified context from the kubeconfig                                                 |
 | kccc     | `kubectl config current-context`                        | Display the current-context                                                                      |
+| kcrc     | `kubectl config rename-context`                         | Rename a context from the kubeconfig file                                                        |
 | kcgc     | `kubectl config get-contexts`                           | List of contexts available                                                                       |
 |          |                                                         | **General aliases**                                                                              |
 | kdel     | `kubectl delete`                                        | Delete resources by filenames, stdin, resources and names, or by resources and label selector    |
@@ -30,6 +31,8 @@ plugins=(... kubectl)
 | kdelk    | `kubectl delete -k`                                     | Delete all resources defined in a kustomization directory                                        |
 | kge      | `kubectl get events --sort-by=".lastTimestamp"`         | Get events (sorted by timestamp)                                                                 |
 | kgew     | `kubectl get events --watch --sort-by=".lastTimestamp"` | Get events and watch as they occur (sorted by timestamp)                                         |
+| kg       | `kubectl get`                                           | Get one or more resources                                                                        |
+| kd       | `kubectl describe`                                      | Describe one or more resources in detail                                                         |
 |          |                                                         | **Pod management**                                                                               |
 | kgp      | `kubectl get pods`                                      | List all pods in ps output format                                                                |
 | kgpl     | `kgp -l`                                                | Get pods by label. Example: `kgpl "app=myapp" -n myns`                                           |
@@ -59,6 +62,7 @@ plugins=(... kubectl)
 |          |                                                         | **Namespace management**                                                                         |
 | kgns     | `kubectl get namespaces`                                | List the current namespaces in a cluster                                                         |
 | kcn      | `kubectl config set-context --current --namespace`      | Change current namespace                                                                         |
+| kcgetns  | `kubectl config view --minify -o jsonpath={.contexts[0].context.namespace}`          | Get the current context's namespace                                 |
 | kens     | `kubectl edit namespace`                                | Edit namespace resource from the default editor                                                  |
 | kdns     | `kubectl describe namespace`                            | Describe namespace resource in detail                                                            |
 | kdelns   | `kubectl delete namespace`                              | Delete the namespace. WARNING! This deletes everything in the namespace                          |
@@ -71,8 +75,10 @@ plugins=(... kubectl)
 |          |                                                         | **Secret management**                                                                            |
 | kgsec    | `kubectl get secret`                                    | Get secret for decoding                                                                          |
 | kgseca   | `kubectl get secret --all-namespaces`                   | List secrets across all namespaces                                                               |
+| kesec    | `kubectl edit secret`                                   | Edit secret resource                                                                             |
 | kdsec    | `kubectl describe secret`                               | Describe secret resource in detail                                                               |
 | kdelsec  | `kubectl delete secret`                                 | Delete the secret                                                                                |
+| kdecsec  | `kubectl get secret -o go-template=…`                   | Decode and display the values in a Secret. Example: `kdecsec my-secret`                           |
 |          |                                                         | **Deployment management**                                                                        |
 | kgd      | `kubectl get deployment`                                | Get the deployment                                                                               |
 | kgda     | `kubectl get deployment --all-namespaces`               | List deployments across all namespaces                                                           |
@@ -110,6 +116,7 @@ plugins=(... kubectl)
 |          |                                                         | **Node management**                                                                              |
 | kgno     | `kubectl get nodes`                                     | List the nodes in ps output format                                                               |
 | kgnosl   | `kubectl get nodes --show-labels`                       | List the nodes in ps output format with labels                                                   |
+| kgnow    | `kubectl get nodes --watch`                             | List the nodes, then watch for status changes (e.g. Ready/NotReady, cordoned, added or removed)  |
 | keno     | `kubectl edit node`                                     | Edit nodes resource from the default editor                                                      |
 | kdno     | `kubectl describe node`                                 | Describe node resource in detail                                                                 |
 | kdelno   | `kubectl delete node`                                   | Delete the node                                                                                  |
@@ -120,6 +127,10 @@ plugins=(... kubectl)
 | kepvc    | `kubectl edit pvc`                                      | Edit pvcs from the default editor                                                                |
 | kdpvc    | `kubectl describe pvc`                                  | Describe all pvcs                                                                                |
 | kdelpvc  | `kubectl delete pvc`                                    | Delete all pvcs matching passed arguments                                                        |
+|          |                                                         | **Endpoints management**                                                                         |
+| kgep     | `kubectl get endpoints`                                 | List all endpoints                                                                               |
+| kgepa    | `kubectl get endpoints --all-namespaces`                | List all endpoints across all namespaces                                                         |
+| kdep     | `kubectl describe endpoints`                            | Describe endpoints in detail                                                                     |
 |          |                                                         | **StatefulSets management**                                                                      |
 | kgss     | `kubectl get statefulset`                               | List the statefulsets in ps format                                                               |
 | kgssa    | `kubectl get statefulset --all-namespaces`              | List statefulsets across all namespaces                                                          |
@@ -129,7 +140,7 @@ plugins=(... kubectl)
 | kdss     | `kubectl describe statefulset`                          | Describe statefulset resource in detail                                                          |
 | kdelss   | `kubectl delete statefulset`                            | Delete the statefulset                                                                           |
 | ksss     | `kubectl scale statefulset`                             | Scale a statefulset                                                                              |
-| krsss    | `kubectl rollout status statefulset`                    | Check the rollout status of a deployment                                                         |
+| krsss    | `kubectl rollout status statefulset`                    | Check the rollout status of a statefulset                                                        |
 | krrss    | `kubectl rollout restart statefulset`                   | Rollout restart a statefulset                                                                    |
 |          |                                                         | **Service Accounts management**                                                                  |
 | kdsa     | `kubectl describe sa`                                   | Describe a service account in details                                                            |

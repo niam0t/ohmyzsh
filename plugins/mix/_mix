@@ -157,13 +157,13 @@ case $state in
           '*::file:_files'
           ;;
       (test)
-         _files
+         _files -g "*_test.exs"
          ;;
       (test.watch)
          _files
          ;;
       (run)
-         _files
+         _files -g "*.(exs|ex)"
          ;;
     esac
   ;;
